@@ -2,7 +2,7 @@
 
 ## Archivo fuente
 
-`SEINMX/wwwroot/dropdown-1.1.0/dropdown.css`
+`SEINMX/wwwroot/dropdown-1.1.0/dropdown-1.1.1.css`
 
 ## Responsabilidad
 
@@ -11,7 +11,7 @@ movil.
 
 ## Donde se usa
 
-Cargado por `dropdown.js` como `<link>` dentro del shadow root del componente.
+Cargado por `dropdown-1.1.1.js` como `<link>` dentro del shadow root del componente.
 
 ## Dependencias
 
@@ -24,8 +24,9 @@ Cargado por `dropdown.js` como `<link>` dentro del shadow root del componente.
 - `.cb-dropdown.is-open .cb-dropdown-placeholder` oculta el placeholder mientras el combo esta abierto.
 - `.cb-dropdown-search` esta oculto por defecto; en `max-width: 768px` y sin `[hidden]` se muestra a la
   izquierda del chevron. `[hidden]` fuerza `display: none` para que el atributo no lo pise la media query.
-- El trigger usa la clase `.cb-dropdown-trigger` (no un `button` generico) para que el boton de lupa no
-  herede el chevron.
+- El trigger usa la clase `.cb-dropdown-trigger` (un `div`, no un `button`) para que el boton de lupa no
+  herede el chevron y el primer tap iOS llegue al input.
+- `.cb-dropdown-active` sube el `z-index` del listado abierto (30) para que no quede bajo otro combo.
 
 ## Contratos y efectos secundarios
 
@@ -42,3 +43,5 @@ Ninguno fuera del shadow DOM. El listado usa `position: absolute`; el wrapper es
 - **2026-12-09** — Placeholder con `pointer-events: none`, clase `is-open` para ocultarlo al abrir, trigger
   acotado a `.cb-dropdown-trigger`, y boton `.cb-dropdown-search` visible solo en movil. Motivo: el tap en
   iPhone caia en el span y no activaba el input; se anadio atajo de lupa.
+- **2026-12-09** — Archivo versionado `dropdown-1.1.1.css`; `z-index` del listado activo a 30. Motivo: cache
+  en iPhone y listas encimadas al abrir dos combos.

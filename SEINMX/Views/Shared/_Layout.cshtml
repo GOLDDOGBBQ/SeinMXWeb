@@ -43,7 +43,7 @@
     <script src="~/lib/fontawesome/js/brands.min.js"></script>
     <script src="~/lib/jquery/jquery-3.7.1.min.js"></script>
     <script src="~/js/SideNav-1.1.js"></script>
-    <script src="~/dropdown-1.1.0/dropdown.js" type="module" async></script>
+    <script src="~/dropdown-1.1.0/dropdown-1.1.2.js" type="module" async></script>
     @await RenderSectionAsync("ScriptsTop", required: false)
 
 
@@ -52,6 +52,16 @@
             width: 85%;
             margin: 10px auto;
             display: block;
+        }
+
+        [data-lte-toggle="sidebar"] {
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+
+        [data-lte-toggle="sidebar"] i,
+        [data-lte-toggle="sidebar"] svg {
+            pointer-events: none;
         }
     </style>
 </head>
@@ -66,9 +76,10 @@
         {
             <ul class="navbar-nav">
                 <li class="nav-item">
-                    <a class="nav-link" data-lte-toggle="sidebar" href="#" role="button">
+                    <button type="button" class="nav-link border-0 bg-transparent" data-lte-toggle="sidebar"
+                            aria-label="Menu">
                         <i class="fa-solid fa-bars"></i>
-                    </a>
+                    </button>
                 </li>
             </ul>
         }
@@ -299,6 +310,7 @@
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 
 <script src="~/AdminLTE-4/js/adminlte.js"></script>
+<script src="~/js/core/sidebar-toggle-ios.js"></script>
 
 <!-- Core modules (disponibles en todas las páginas) -->
 <script src="~/js/core/notify.js"></script>

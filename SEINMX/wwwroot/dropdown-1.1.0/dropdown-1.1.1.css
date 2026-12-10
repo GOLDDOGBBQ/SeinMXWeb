@@ -54,6 +54,7 @@
         align-items: center;
         position: relative;
         cursor: pointer;
+        touch-action: manipulation;
 
         &::before {
             font-family: "Font Awesome 7 Free", serif;
@@ -115,6 +116,7 @@
         &.cb-dropdown-active {
             display: block;
             pointer-events: auto;
+            z-index: 30;
         }
 
         li {

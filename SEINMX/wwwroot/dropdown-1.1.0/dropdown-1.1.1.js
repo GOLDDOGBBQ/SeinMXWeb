@@ -144,6 +144,18 @@ export class CbDropdown extends HTMLElement {
      */
     #mobileQuery = window.matchMedia('(max-width: 768px)');
 
+    /**
+     * True when the virtual keyboard was dismissed while the search input kept DOM focus.
+     * @type {boolean}
+     */
+    #keyboardWasDismissed = false;
+
+    /**
+     * Last visualViewport height, used to detect keyboard close on iOS.
+     * @type {number|null}
+     */
+    #lastViewportHeight = null;
+
 
     constructor() {
         super();
@@ -156,7 +168,7 @@ export class CbDropdown extends HTMLElement {
 
         const linkElement = document.createElement('link');
         linkElement.setAttribute('rel', 'stylesheet');
-        linkElement.setAttribute('href', '/dropdown-1.1.0/dropdown.css');
+        linkElement.setAttribute('href', '/dropdown-1.1.0/dropdown-1.1.2.css');
 
         const linkElement2 = document.createElement('link');
         linkElement2.setAttribute('rel', 'stylesheet');
@@ -165,8 +177,7 @@ export class CbDropdown extends HTMLElement {
         const wrapper = document.createElement('div');
         wrapper.setAttribute('class', 'cb-dropdown');
 
-        const button = document.createElement('button');
-        button.setAttribute('type', 'button');
+        const button = document.createElement('div');
         button.setAttribute('class', 'form-select cb-dropdown-trigger');
         button.setAttribute('role', 'combobox');
 
@@ -219,8 +230,10 @@ export class CbDropdown extends HTMLElement {
         this.#elements.searchBox.addEventListener('keydown', this.#handleKeyPress);
         this.#elements.searchBox.addEventListener('input', this.#handleSearchUpdate);
         this.#elements.searchBox.addEventListener('pointerdown', this.#keepSearchFocused);
-        this.#elements.searchBox.addEventListener('pointerup', this.#keepSearchFocused);
         this.#elements.searchBox.addEventListener('focus', this.#onSearchFocus);
+        this.#elements.searchBox.addEventListener('blur', this.#onSearchBlur);
+        this.#watchVisualViewport();
+        this.#elements.button.addEventListener('pointerdown', this.#handleTriggerPointerDown);
         this.#elements.button.addEventListener('pointerup', this.#showDropdown);
         this.#elements.button.addEventListener('focus', this.#focusInput);
         this.#elements.searchButton.addEventListener('pointerdown', this.#handleMobileSearchPointerDown);
@@ -242,8 +255,8 @@ export class CbDropdown extends HTMLElement {
             if (target === this &&
                 new Set(this.#internals.labels).has(relatedTarget) &&
                 this.#elements.searchBox.getAttribute('aria-expanded') === 'false') {
-                this.#elements.button.click();
-                this.#elements.button.focus();
+                this.#showDropdown();
+                this.#forceSearchKeyboard();
             }
         });
     }
@@ -381,10 +394,7 @@ export class CbDropdown extends HTMLElement {
     }
 
     #activateSearch = () => {
-        this.#elements.searchBox.focus();
-        if (this.#isDropdownOpen()) {
-            this.#hidePlaceholder();
-        }
+        this.#forceSearchKeyboard();
     }
 
     #focusInput = () => {
@@ -392,6 +402,45 @@ export class CbDropdown extends HTMLElement {
     }
 
     #onSearchFocus = () => {
+        this.#keyboardWasDismissed = false;
+        if (this.#isDropdownOpen()) {
+            this.#hidePlaceholder();
+        }
+    }
+
+    #onSearchBlur = () => {
+        this.#keyboardWasDismissed = true;
+    }
+
+    #watchVisualViewport = () => {
+        if (!window.visualViewport) {
+            return;
+        }
+
+        this.#lastViewportHeight = window.visualViewport.height;
+        window.visualViewport.addEventListener('resize', () => {
+            const height = window.visualViewport.height;
+            if (this.#lastViewportHeight != null && height > this.#lastViewportHeight + 80) {
+                if (this.shadowRoot.activeElement === this.#elements.searchBox) {
+                    this.#keyboardWasDismissed = true;
+                }
+            }
+            this.#lastViewportHeight = height;
+        });
+    }
+
+    /**
+     * iOS keeps DOM focus on the input after the user dismisses the keyboard.
+     * A second focus() is ignored; blur+focus in the same gesture reopens it.
+     */
+    #forceSearchKeyboard = () => {
+        const input = this.#elements.searchBox;
+        const alreadyFocused = this.shadowRoot.activeElement === input;
+        if (alreadyFocused || this.#keyboardWasDismissed) {
+            input.blur();
+            this.#keyboardWasDismissed = false;
+        }
+        input.focus();
         if (this.#isDropdownOpen()) {
             this.#hidePlaceholder();
         }
@@ -403,14 +452,40 @@ export class CbDropdown extends HTMLElement {
      * @param {PointerEvent} event
      */
     #keepSearchFocused = (event) => {
-        if (event.pointerType === 'mouse' && event.type === 'pointerdown') {
+        if (event.pointerType === 'mouse') {
             return;
         }
 
-        this.#elements.searchBox.focus();
-        if (this.#isDropdownOpen()) {
-            this.#hidePlaceholder();
+        this.#forceSearchKeyboard();
+    }
+
+    /**
+     * On touch, focuses the input in the same gesture as the lupa button so iOS shows the keyboard.
+     * If the tap already landed on the input, skip preventDefault so the native keyboard can open.
+     * @param {PointerEvent} event
+     */
+    #handleTriggerPointerDown = (event) => {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+            return;
         }
+
+        const tappedInput = event.composedPath().includes(this.#elements.searchBox);
+        if (!tappedInput) {
+            event.preventDefault();
+            this.#forceSearchKeyboard();
+        }
+
+        if (!this.#isDropdownOpen()) {
+            this.#showDropdown();
+        }
+    }
+
+    #closeOtherDropdowns = () => {
+        document.querySelectorAll('cb-dropdown').forEach((el) => {
+            if (el !== this && el instanceof CbDropdown && el.#isDropdownOpen()) {
+                el.#hideDropdown();
+            }
+        });
     }
 
     #syncMobileSearchButton = () => {
@@ -437,7 +512,6 @@ export class CbDropdown extends HTMLElement {
      */
     #handleMobileSearchPointerUp = (event) => {
         event.preventDefault();
-        event.stopPropagation();
 
         if (!this.#isDropdownOpen()) {
             this.#showDropdown();
@@ -576,6 +650,8 @@ export class CbDropdown extends HTMLElement {
             return;
         }
 
+        this.#closeOtherDropdowns();
+
         this.previousPlaceholder = this.#elements.placeholder.textContent;
 
         // Enfocar el input de busqueda directamente dentro del mismo gesto tactil.
@@ -585,7 +661,7 @@ export class CbDropdown extends HTMLElement {
         // virtual jamas aparece. Esta llamada explicita soluciona la busqueda en movil
         // sin afectar el comportamiento existente en escritorio.
         this.#hidePlaceholder();
-        this.#elements.searchBox.focus();
+        this.#forceSearchKeyboard();
 
         queueMicrotask(() => {
             if (this.#isDropdownOpen()) {

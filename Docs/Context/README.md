@@ -10,5 +10,6 @@ alcance, reglas de negocio y archivos clave por separado.
 
 ## Desarrollo
 
-- [cb-dropdown](desarrollo/cb-dropdown.md) — combobox de catalogo con busqueda; foco/teclado movil y boton de
-  lupa en iPhone/Chrome.
+- [cb-dropdown](desarrollo/cb-dropdown.md) — combobox de catalogo con busqueda; foco/teclado movil, un
+  listado a la vez y assets `dropdown-1.1.1`.
+- [Sidebar iOS](desarrollo/sidebar-ios.md) — hamburguesa AdminLTE en iPhone (click vs resize).
