@@ -1,4 +1,4 @@
-# Contexto del Proyecto SEINMX — Índice de Features
+﻿# Contexto del Proyecto SEINMX — Índice de Features
 
 Este archivo indexa los contextos funcionales disponibles en `Docs/Context/`. Cada feature documenta su propósito,
 alcance, reglas de negocio y archivos clave por separado.
@@ -7,3 +7,8 @@ alcance, reglas de negocio y archivos clave por separado.
 
 - [Cotización](directorio/cotizacion.md) — edición de cotizaciones y su detalle de productos (tabla de productos,
   precios, moneda de lista).
+
+## Desarrollo
+
+- [cb-dropdown](desarrollo/cb-dropdown.md) — combobox de catalogo con busqueda; foco/teclado movil y boton de
+  lupa en iPhone/Chrome.

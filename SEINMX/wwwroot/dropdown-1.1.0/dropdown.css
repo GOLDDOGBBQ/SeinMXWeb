@@ -1,6 +1,7 @@
 ﻿.cb-dropdown {
     display: flex;
     flex-direction: column;
+    position: relative;
     border: var(--bs-border-width) solid var(--bs-border-color);
     border-radius: var(--bs-border-radius);
 
@@ -12,7 +13,7 @@
         font-size: .75rem;
     }
 
-    button, ul {
+    .cb-dropdown-trigger, ul {
         text-align: left;
         background: white;
         border: 0;
@@ -28,9 +29,26 @@
         outline: 0;
         padding: 0;
         text-transform: uppercase;
+        touch-action: manipulation;
     }
 
-    button {
+    .cb-dropdown-placeholder {
+        position: absolute;
+        left: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        width: 100%;
+        padding-right: 40px;
+        display: inline-block;
+        pointer-events: none;
+    }
+
+    &.is-open .cb-dropdown-placeholder {
+        display: none;
+    }
+
+    .cb-dropdown-trigger {
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -45,6 +63,39 @@
             position: absolute;
             right: .8rem;
         }
+    }
+
+    .cb-dropdown-search {
+        display: none;
+        position: absolute;
+        z-index: 2;
+        top: 0;
+        right: 2.15rem;
+        bottom: 0;
+        width: 2.25rem;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+        touch-action: manipulation;
+        user-select: none;
+    }
+
+    .cb-dropdown-search[hidden] {
+        display: none !important;
+    }
+
+    .cb-dropdown-search::before {
+        font-family: "Font Awesome 7 Free", serif;
+        content: "\f002";
+        font-weight: 900;
+        font-size: 0.9rem;
+        line-height: 1;
     }
 
     ul {
@@ -89,8 +140,21 @@
         div {
             padding: .25rem .5rem;
             border-top: 1px solid #e6e6e6;
-            /*transition: all .3s ease-in;*/
             position: relative;
         }
+    }
+}
+
+@media (max-width: 768px) {
+    .cb-dropdown-search:not([hidden]) {
+        display: inline-flex;
+    }
+
+    .cb-dropdown.cb-dropdown--mobile .cb-dropdown-trigger {
+        padding-right: 4.5rem;
+    }
+
+    .cb-dropdown.cb-dropdown--mobile .cb-dropdown-placeholder {
+        padding-right: 4.5rem;
     }
 }

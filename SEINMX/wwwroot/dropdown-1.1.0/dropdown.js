@@ -68,10 +68,11 @@ export class CbDropdown extends HTMLElement {
      * The elements contained within the container.
      * @type {Object}
      * @property {Element} wrapper - The wrapper element.
-     * @property {Element} button - The button element.
+     * @property {Element} button - The combobox trigger button.
      * @property {Element} searchBox - The search box element.
      * @property {Element} input - The hidden input element.
      * @property {Element} placeholder - The placeholder element.
+     * @property {Element} searchButton - The mobile-only search button that focuses the input.
      * @property {Element} tooltip - The tooltip element.
      * @property {Element[]} options - The options within the tooltip.
      */
@@ -137,6 +138,12 @@ export class CbDropdown extends HTMLElement {
     placeholder = '';
     previousPlaceholder = '';
 
+    /**
+     * Media query used to show the explicit mobile search button.
+     * @type {MediaQueryList}
+     */
+    #mobileQuery = window.matchMedia('(max-width: 768px)');
+
 
     constructor() {
         super();
@@ -159,7 +166,8 @@ export class CbDropdown extends HTMLElement {
         wrapper.setAttribute('class', 'cb-dropdown');
 
         const button = document.createElement('button');
-        button.setAttribute('class', 'form-select');
+        button.setAttribute('type', 'button');
+        button.setAttribute('class', 'form-select cb-dropdown-trigger');
         button.setAttribute('role', 'combobox');
 
         const searchBox = document.createElement('input');
@@ -168,6 +176,8 @@ export class CbDropdown extends HTMLElement {
         searchBox.setAttribute('spellcheck', 'false');
         searchBox.setAttribute('tabindex', '0');
         searchBox.setAttribute('type', 'text');
+        searchBox.setAttribute('inputmode', 'search');
+        searchBox.setAttribute('enterkeyhint', 'search');
         searchBox.setAttribute('aria-autocomplete', 'list');
         searchBox.setAttribute('aria-expanded', 'false');
         searchBox.setAttribute('aria-controls', 'listbox');
@@ -176,8 +186,15 @@ export class CbDropdown extends HTMLElement {
         searchBox.setAttribute('value', '');
 
         const span = document.createElement('span');
-        span.setAttribute('style', 'position: absolute; overflow: hidden; text-overflow: ""; white-space: nowrap; width: 100%; padding-right: 40px; display: inline-block;');
+        span.setAttribute('class', 'cb-dropdown-placeholder');
         span.textContent = this.placeholder;
+
+        const searchButton = document.createElement('button');
+        searchButton.setAttribute('type', 'button');
+        searchButton.setAttribute('class', 'cb-dropdown-search');
+        searchButton.setAttribute('tabindex', '-1');
+        searchButton.setAttribute('aria-label', CbDropdown.#languageSearchLabels[this.lang] ?? CbDropdown.#languageSearchLabels.en);
+        searchButton.setAttribute('title', CbDropdown.#languageSearchLabels[this.lang] ?? CbDropdown.#languageSearchLabels.en);
 
         const ul = document.createElement('ul');
         ul.setAttribute('role', 'listbox');
@@ -187,6 +204,7 @@ export class CbDropdown extends HTMLElement {
         button.appendChild(searchBox);
         button.appendChild(span);
         wrapper.appendChild(button);
+        wrapper.appendChild(searchButton);
         wrapper.appendChild(ul);
         shadow.appendChild(wrapper);
 
@@ -194,14 +212,27 @@ export class CbDropdown extends HTMLElement {
         this.#elements.button = button;
         this.#elements.searchBox = searchBox;
         this.#elements.placeholder = span;
+        this.#elements.searchButton = searchButton;
         this.#elements.tooltip = ul;
         this.#elements.options = [];
 
         this.#elements.searchBox.addEventListener('keydown', this.#handleKeyPress);
         this.#elements.searchBox.addEventListener('input', this.#handleSearchUpdate);
+        this.#elements.searchBox.addEventListener('pointerdown', this.#keepSearchFocused);
+        this.#elements.searchBox.addEventListener('pointerup', this.#keepSearchFocused);
+        this.#elements.searchBox.addEventListener('focus', this.#onSearchFocus);
         this.#elements.button.addEventListener('pointerup', this.#showDropdown);
         this.#elements.button.addEventListener('focus', this.#focusInput);
+        this.#elements.searchButton.addEventListener('pointerdown', this.#handleMobileSearchPointerDown);
+        this.#elements.searchButton.addEventListener('pointerup', this.#handleMobileSearchPointerUp);
         this.#elements.tooltip.addEventListener('wheel', this.#loadMoreData);
+
+        this.#syncMobileSearchButton();
+        if (typeof this.#mobileQuery.addEventListener === 'function') {
+            this.#mobileQuery.addEventListener('change', this.#syncMobileSearchButton);
+        } else if (typeof this.#mobileQuery.addListener === 'function') {
+            this.#mobileQuery.addListener(this.#syncMobileSearchButton);
+        }
 
         this.#internals = this.attachInternals();
 
@@ -224,6 +255,11 @@ export class CbDropdown extends HTMLElement {
     static #languagePlaceholders = {
         'es': 'Selecciona...',
         'en': 'Choose...',
+    };
+
+    static #languageSearchLabels = {
+        'es': 'Buscar',
+        'en': 'Search',
     };
 
     #setLanguage = (lang) => {
@@ -332,18 +368,91 @@ export class CbDropdown extends HTMLElement {
         };
     }
 
+    #isDropdownOpen = () => {
+        return this.#elements.searchBox.getAttribute('aria-expanded') === 'true';
+    }
+
+    #hidePlaceholder = () => {
+        this.#elements.wrapper.classList.add('is-open');
+    }
+
+    #showPlaceholder = () => {
+        this.#elements.wrapper.classList.remove('is-open');
+    }
+
+    #activateSearch = () => {
+        this.#elements.searchBox.focus();
+        if (this.#isDropdownOpen()) {
+            this.#hidePlaceholder();
+        }
+    }
+
     #focusInput = () => {
         this.#elements.searchBox.focus();
+    }
+
+    #onSearchFocus = () => {
+        if (this.#isDropdownOpen()) {
+            this.#hidePlaceholder();
+        }
+    }
+
+    /**
+     * Re-focuses the search input during the same touch gesture so iOS can open the keyboard.
+     * Does not stop propagation: the first tap still bubbles to the trigger and opens the list.
+     * @param {PointerEvent} event
+     */
+    #keepSearchFocused = (event) => {
+        if (event.pointerType === 'mouse' && event.type === 'pointerdown') {
+            return;
+        }
+
+        this.#elements.searchBox.focus();
+        if (this.#isDropdownOpen()) {
+            this.#hidePlaceholder();
+        }
+    }
+
+    #syncMobileSearchButton = () => {
+        const isMobile = this.#mobileQuery.matches;
+        this.#elements.wrapper.classList.toggle('cb-dropdown--mobile', isMobile);
+        this.#elements.searchButton.hidden = !isMobile;
+        this.#elements.searchButton.setAttribute('aria-hidden', String(!isMobile));
+    }
+
+    /**
+     * Prevents the mobile search button from taking focus so the input can receive the keyboard
+     * in the same user gesture (required on iOS).
+     * @param {PointerEvent} event
+     */
+    #handleMobileSearchPointerDown = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.#activateSearch();
+    }
+
+    /**
+     * Opens the dropdown if needed and focuses the search input from an explicit mobile control.
+     * @param {PointerEvent} event
+     */
+    #handleMobileSearchPointerUp = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (!this.#isDropdownOpen()) {
+            this.#showDropdown();
+        } else {
+            this.#activateSearch();
+        }
     }
 
     #handleSearchUpdate = () => {
         if (this.#dirty === false) {
             this.#dirty = true;
-            this.#elements.placeholder.style.display = 'none';
+            this.#hidePlaceholder();
         }
 
-        const isDropdownOpen = this.#elements.searchBox.getAttribute('aria-expanded') === 'true';
-        if (isDropdownOpen) {
+        if (this.#isDropdownOpen()) {
             this.debounce(async () => {
                 this.data = await this.dataProvider.search(this.#fetchParameters);
                 if (this.currentOptionIndex != null) {
@@ -462,6 +571,11 @@ export class CbDropdown extends HTMLElement {
      * @returns {void}
      */
     #showDropdown = async () => {
+        if (this.#isDropdownOpen()) {
+            this.#activateSearch();
+            return;
+        }
+
         this.previousPlaceholder = this.#elements.placeholder.textContent;
 
         // Enfocar el input de busqueda directamente dentro del mismo gesto tactil.
@@ -470,9 +584,14 @@ export class CbDropdown extends HTMLElement {
         // button -> 'focus' -> #focusInput nunca se dispara en touch y el teclado
         // virtual jamas aparece. Esta llamada explicita soluciona la busqueda en movil
         // sin afectar el comportamiento existente en escritorio.
+        this.#hidePlaceholder();
         this.#elements.searchBox.focus();
 
-        document.addEventListener('pointerup', this.#attachHideDropdown);
+        queueMicrotask(() => {
+            if (this.#isDropdownOpen()) {
+                document.addEventListener('pointerup', this.#hideDropdownEventHandler);
+            }
+        });
 
         const opts = this.dataProvider.open(this.#fetchParameters);
         if (opts instanceof Promise) {
@@ -531,22 +650,38 @@ export class CbDropdown extends HTMLElement {
     }
 
     /**
-     * Attaches an event listener to hide a dropdown on document pointerup, and removes itself after execution.
-     *
-     * @returns {void}
-     */
-    #attachHideDropdown = () => {
-        document.removeEventListener('pointerup', this.#attachHideDropdown);
-        document.addEventListener('pointerup', this.#hideDropdownEventHandler);
-    }
-
-    /**
      * Hides the dropdown.
      * @param {PointerEvent} ev - The MouseEvent triggering the hiding of the dropdown.
      * @returns {void}
      */
+    #isInsideControl = (target) => {
+        return target != null && (
+            this.#isElementOrChildOf(target, this.#elements.wrapper) ||
+            target === this
+        );
+    }
+
     #hideDropdownEventHandler = (ev) => {
-        this.#hideDropdown(ev.composedPath().at(0));
+        const path = ev.composedPath();
+        const target = path.find(node => node instanceof Element) ?? path.at(0);
+
+        const selectedOption = path.find(node =>
+            node instanceof Element &&
+            node.getAttribute('role') === 'option' &&
+            this.#isElementOrChildOf(node, this.#elements.tooltip)
+        );
+
+        if (selectedOption) {
+            this.#hideDropdown(selectedOption);
+            return;
+        }
+
+        if (this.#isInsideControl(target)) {
+            this.#activateSearch();
+            return;
+        }
+
+        this.#hideDropdown(target);
     }
 
     /**
@@ -581,7 +716,7 @@ export class CbDropdown extends HTMLElement {
         }
 
         this.#elements.searchBox.value = '';
-        this.#elements.placeholder.style.display = 'block';
+        this.#showPlaceholder();
 
         this.#elements.tooltip.classList.remove('cb-dropdown-active');
         document.removeEventListener('pointerup', this.#hideDropdownEventHandler);
@@ -589,7 +724,7 @@ export class CbDropdown extends HTMLElement {
         this.#elements.button.addEventListener('pointerup', this.#showDropdown);
         this.#elements.searchBox.setAttribute('aria-expanded', 'false');
 
-        this.#cleanup();
+        this.#cleanup?.();
         this.#cleanup = null;
 
         if (valueChanged) {
@@ -610,6 +745,10 @@ export class CbDropdown extends HTMLElement {
      * @returns {boolean} Returns true if the child node is the same as the parent node or is a child of the parent node, otherwise returns false.
      */
     #isElementOrChildOf = (childElement, parentElement) => {
+        if (childElement == null || parentElement == null) {
+            return false;
+        }
+
         if (parentElement === childElement) {
             return true;
         }
@@ -671,11 +810,9 @@ export class CbDropdown extends HTMLElement {
     #handleKeyPress = (event) => {
         const {key} = event;
 
-        const isDropdownOpen = this.#elements.searchBox.getAttribute('aria-expanded') === 'true';
-
-        if (isDropdownOpen !== true) {
+        if (!this.#isDropdownOpen()) {
             this.#showDropdown();
-        } else if (isDropdownOpen) {
+        } else {
             switch (key) {
                 case 'Escape': {
                     event.preventDefault();
